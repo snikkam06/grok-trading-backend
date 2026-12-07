@@ -54,6 +54,7 @@ def get_latest_indicators(df: pd.DataFrame) -> dict:
 
     price = get_val('close')
     sma_50 = get_val('SMA_50')
+    vwap = get_val('vwap')
     
     return {
         "price": price,
@@ -61,5 +62,7 @@ def get_latest_indicators(df: pd.DataFrame) -> dict:
         "sma_50": round(sma_50, 2),
         "sma_200": round(get_val('SMA_200'), 2),
         "atr": round(get_val('ATR_14'), 2),
+        "vwap": round(vwap, 2),
+        "dist_to_vwap": round((price - vwap) / vwap * 100, 2) if vwap > 0 else 0.0,
         "trend": "Bullish" if price > sma_50 else "Bearish"
     }

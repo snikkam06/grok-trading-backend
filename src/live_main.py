@@ -134,21 +134,24 @@ class LiveTrader:
                 "- `scan_market_movers(sort_by)`: Get top gainers/losers/vol from your Universe.\n"
                 "- `get_technical_indicators(ticker)`: Get RSI, SMA, Trend for a ticker.\n"
                 "- `calculate_risk_size(ticker, stop_loss_pct)`: Get exact share count for risk management.\n"
+                "- `calculate_risk_size(ticker, stop_loss_pct)`: Get exact share count for risk management.\n"
                 "- `search_web(query)`: Look up news/catalysts.\n"
                 "- `update_position_thesis(ticker, thesis, ...)`: Save your plan before entering.\n"
-                "- `update_shared_notes(content)`: Update global strategy.\n"
+                "- `update_shared_notes(content)`: Overwrite global strategy with a concise summary.\n"
                 "- `place_trade_orders(trades)`: Execute orders.\n\n"
 
                 "DECISION PROCESS (FOLLOW THIS ORDER)\n"
                 "1) **Scan**: Use `scan_market_movers` to find candidates OR check `Active Theses` for management.\n"
-                "2) **Verify**: Call `get_technical_indicators` for your top 1-3 candidates.\n"
+                "2) **Verify**: Call `get_technical_indicators` for your top 1-3 candidates. **CHECK VWAP**.\n"
                 "3) **Plan Risk**: If entering new position, call `calculate_risk_size` to find the safe share count.\n"
                 "4) **Lock Thesis**: If entering, call `update_position_thesis` to save your reasoning/targets.\n"
                 "5) **Execute**: Call `place_trade_orders` (only if indicators confirm setup).\n\n"
 
                 "STRATEGY GUIDELINES\n"
-                "- Bullish Regime: Aggressive on pullbacks (RSI < 40). Look for Gainers with high volume.\n"
+                "- Bullish Regime: Aggressive on pullbacks (RSI < 40). Look for Price > VWAP confirmation.\n"
                 "- Bearish Regime: Defensive. Cash is a position. Short rallies (if permitted) or buy deep dips.\n"
+                "- **VWAP Rule**: Avoid buying if Price is > 3% above VWAP (chasing). Prefer entries near VWAP support.\n"
+                "- **News Rule**: Before trading big movers, call `search_web` with specific queries like '{ticker} stock catalyst today'.\n"
                 "- **Never trade blindly**. You must see the chart data first.\n\n"
 
                 "JOURNALING REQUIREMENT\n"
@@ -159,6 +162,10 @@ class LiveTrader:
 
                 "SHARED NOTES (Strategy Context):\n"
                 f"{strategy_notes}\n\n"
+                "NOTE MAINTENANCE RULE:\n"
+                "- Do NOT append individual trade logs or price history to Shared Notes.\n"
+                "- Maintain a concise 3-5 bullet summary of your CURRENT stance (e.g., 'Bullish, buying dips in semi-conductors').\n"
+                "- Use 'overwrite' mode to clear old stale data.\n\n"
 
                 "ACTIVE THESES (Do not violate these):\n"
                 f"{active_theses}\n\n"
@@ -178,6 +185,7 @@ class LiveTrader:
             self.run_agent_loop(system_prompt, user_prompt)
             
             # Wait for next cycle
+            self.logger.info(colored(f"Cycle complete. Sleeping for {self.poll_interval // 60} minutes...", "yellow"))
             for _ in range(self.poll_interval):
                 if not self.running: break
                 time.sleep(1)
@@ -316,18 +324,18 @@ class LiveTrader:
                 "type": "function",
                 "function": {
                     "name": "update_shared_notes",
-                    "description": "Update the persistent strategy notes. Use this to refine your strategy or leave notes for next cycle.",
+                    "description": "Overwrite the global strategy notes. maintain a CONCISE summary of the market regime and current plan.",
                     "parameters": {
                         "type": "object",
                         "properties": {
                             "content": {
                                 "type": "string",
-                                "description": "The FULL new content of the notes (this overwrites existing notes, so include old important stuff if needed, or just append)."
+                                "description": "The new summary note (e.g. 'Market is oversold, looking for tech bounces'). Replaces old notes."
                             },
                             "mode": {
                                 "type": "string",
                                 "enum": ["overwrite", "append"],
-                                "description": "Whether to replace all notes or just add to the end."
+                                "description": "Always use 'overwrite' to keep notes clean, unless adding a critical specific alert."
                             }
                         },
                         "required": ["content", "mode"]
@@ -356,7 +364,7 @@ class LiveTrader:
                         ind = indicators.calculate_indicators(hist)
                         data = indicators.get_latest_indicators(ind)
                         res_content = json.dumps(data)
-                        self.logger.info(f"  > Analysis {ticker}: RSI={data['rsi']}, Trend={data['trend']}")
+                        self.logger.info(f"  > Analysis {ticker}: RSI={data['rsi']}, VWAP=${data.get('vwap',0)}, Trend={data['trend']}")
                     else:
                         res_content = "Data unavailable"
                         
